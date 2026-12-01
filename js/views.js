@@ -5,7 +5,8 @@ import { Player, stopAllPlayers } from './player.js';
 import { KEYS, KEY, trText, esc } from './theory.js';
 import { icon, NIVEAUX, MOMENTS, MOM_SHORT, doseHtml, momentsHtml, toast, fmtDate, fixTypo, applyTheme, install, isStandalone, downloadBackup, daysSince } from './ui.js';
 import { THEMES, buildSet, runQuiz, dueCount, boxes } from './quiz.js';
-import { SEANCES, dayPlan, activeSessions, blockDurations, exerciseKeys, markDone, streak } from './seance.js';
+import { SEANCES, BLOCKS, dayPlan, activeSessions, blockDurations, markDone, streak, dueReviews, reviewKey, reviewDone, applicationSong } from './seance.js';
+import { simpleNash, suggest, refOf, keyIdOf, keyName, relKey } from './song.js';
 import { audio } from './audio.js';
 
 const T = (s, k = 'C') => trText(s || '', KEY[k] || KEY.C);
@@ -27,6 +28,8 @@ export function viewHome(main) {
   const due = dueCount();
   const acq = ITEMS.filter((i) => state.acquired[i.id]).length;
   const st = streak();
+  const rv = dueReviews();
+  const nSl = (state.setlist.items || []).filter((x) => state.songs[x.id]).length;
   main.innerHTML = `
     <header class="page-h">
       <p class="eyebrow">${dateLong()}</p>
@@ -48,8 +51,12 @@ export function viewHome(main) {
     <section class="block tiles">
       ${last ? `<a class="tile" href="#/fiche/${last.id}"><span class="lbl">Reprendre</span><b>${esc(last.title)}</b><span class="sub">${esc(rubOf(last.r).title)}</span></a>` : ''}
       <a class="tile" href="#/quiz/revision"><span class="lbl">Quiz</span><b>${due ? plural(due, 'question') + ' à revoir' : 'Révision à jour'}</b><span class="sub">Répétition espacée</span></a>
+      <a class="tile" href="#/chants"><span class="lbl">Dimanche</span><b>${nSl ? `Setlist : ${plural(nSl, 'chant')}` : 'Préparer la setlist'}</b><span class="sub">${nSl && state.setlist.date ? esc(fmtDate(state.setlist.date)) + ' · mode Scène' : 'Mode Chant, pad de prière, boucles'}</span></a>
       <a class="tile" href="#/suivi"><span class="lbl">Suivi</span><b>${acq} / ${ITEMS.length} notions acquises</b><span class="sub">${Object.keys(state.fav).length} en favoris</span></a>
     </section>
+    ${rv.length ? `<section class="block"><h2 class="h2">À rejouer aujourd’hui</h2>
+      <p class="sub">Les fiches déjà travaillées reviennent après 1, 3, 7 puis 15 jours, chaque fois dans une nouvelle tonalité.</p>
+      <div class="rv-list">${rv.slice(0, 4).map(rvRow).join('')}</div></section>` : ''}
     <section class="block">
       <h2 class="h2">Bibliothèque</h2>
       <div class="rub-grid">${RUBS.map((r) => {
@@ -65,11 +72,35 @@ export function viewHome(main) {
   if (bi) bi.addEventListener('click', doInstall);
   const bk = main.querySelector('.do-backup');
   if (bk) bk.addEventListener('click', () => { downloadBackup(); bk.closest('section').remove(); });
+  bindReviews(main);
   return () => {};
+}
+// Répétition espacée : « rejoue la fiche X dans une nouvelle tonalité ».
+function rvRow(id) {
+  const it = byId.get(id);
+  const k = reviewKey(id);
+  return `<div class="rv" data-id="${id}">
+    <a class="rv-t" href="#/fiche/${id}?k=${encodeURIComponent(k)}"><b>${esc(it.title)}</b><span class="sub">Rejoue-la en <b class="ch">${esc(k)}</b> · ${esc(rubOf(it.r).short || rubOf(it.r).title)}</span></a>
+    <span class="btns"><button type="button" class="btn ghost rv-ko">À revoir</button><button type="button" class="btn primary rv-ok">${icon('check')}<span>Réussi</span></button></span>
+  </div>`;
+}
+function bindReviews(root) {
+  root.querySelectorAll('.rv').forEach((row) => {
+    const id = row.dataset.id;
+    const done = (ok) => {
+      reviewDone(id, ok);
+      toast(ok ? 'Bien joué : elle reviendra plus tard' : 'Elle reviendra demain');
+      const list = row.parentElement;
+      row.remove();
+      if (list && !list.querySelector('.rv') && list.closest('section.block')) list.closest('section.block').remove();
+    };
+    row.querySelector('.rv-ok').addEventListener('click', () => done(true));
+    row.querySelector('.rv-ko').addEventListener('click', () => done(false));
+  });
 }
 // Rappel mensuel d’export, seulement s’il y a quelque chose à sauvegarder.
 function backupHint() {
-  const has = Object.keys(state.acquired).length + Object.keys(state.notes).length + Object.keys(state.fav).length + Object.keys(state.quiz).length;
+  const has = Object.keys(state.acquired).length + Object.keys(state.notes).length + Object.keys(state.fav).length + Object.keys(state.quiz).length + Object.keys(state.songs).length;
   const d = daysSince(state.lastExport);
   if (!has || d < 30) return '';
   return `<section class="block install-hint"><p><b>Sauvegarde</b> : ${d === Infinity ? 'tu n’as encore jamais exporté tes données' : `dernière sauvegarde il y a ${d} jours`}. Elles ne sont que sur cet appareil.</p><button type="button" class="btn primary do-backup">${icon('down')}<span>Exporter maintenant</span></button></section>`;
@@ -213,6 +244,12 @@ export function viewFiche(main, id, params) {
 }
 
 // ------------------------------------------------------------------ Séance
+const nashSeq = (it) => {
+  const a = it.steps.findIndex((x) => x.k !== 's');
+  const out = [];
+  for (let i = a; i < it.steps.length && it.steps[i].k !== 's'; i++) if (it.steps[i].k === 'c') out.push(simpleNash(it.steps[i].l));
+  return out.filter((x, i) => i === 0 || x !== out[i - 1]).join(' – ');
+};
 export function viewSeance(main, n) {
   const def = SEANCES.find((s) => s.n === +n) || SEANCES[0];
   const plan = dayPlan();
@@ -221,29 +258,54 @@ export function viewSeance(main, n) {
   const it = byId.get(plan.picks[def.n]);
   const warm = byId.get(plan.warm[def.n]);
   const wkeys = plan.keys[def.n] || ['C', 'F', 'Bb'];
-  const xkeys = exerciseKeys();
-  const B = ['Échauffement', 'Notion du jour', 'Exercice dans plusieurs tonalités', 'Quiz flash'];
+  const rvs = dueReviews();
+  const rvId = rvs.length ? rvs[(def.n - 1) % rvs.length] : null;
+  const app = applicationSong(def.n);
+  const B = BLOCKS;
+  const last = B.length - 1;
+  const head = (b) => `<header><span class="b-n">${b + 1}</span><h2>${B[b]}</h2><span class="b-d">${durs[b]} min</span></header>`;
+  let appHtml = '';
+  let appKey = 'C';
+  if (it && app) {
+    const s = app.song;
+    const ref = refOf(app.key, s.minor);
+    appKey = keyIdOf(ref);
+    const sg = suggest(s).filter((x) => x.fiche === it.id);
+    appHtml = `<p>Chant : <a href="#/chants/chant/${encodeURIComponent(s.id)}?k=${encodeURIComponent(app.key)}"><b>${esc(s.title || 'Sans titre')}</b></a> en <b class="ch">${esc(keyName(app.key, s.minor))}</b>${app.fromSetlist ? ', dans la setlist de dimanche' : ''}. Écoute la notion dans la tonalité du chant, puis place-la dans le chant, au bon moment et au bon dosage.</p>
+      ${sg.length ? sg.map((x) => `<p class="hint"><b>${esc(x.where.length ? x.where.join(' · ') : 'Dans ce chant')} :</b> ${trText(x.text + (x.lines ? ' ' + x.lines.join(' ; ') + '.' : ''), relKey('C', ref, false))}</p>`).join('')
+    : '<p class="hint">Choisis l’endroit toi-même : une fin de phrase (respiration), un accord qui dure, ou le passage d’une section à l’autre. Vérifie sous la mélodie.</p>'}
+      <div class="pl-host a"></div>`;
+  } else if (it) {
+    appHtml = `<p>Pas encore de chant pour dimanche. <a href="#/chants">Prépare la setlist</a> (onglet Chants) : chaque notion s’appliquera dans un vrai chant, dans sa vraie tonalité.</p>
+      <p class="hint">En attendant : joue la notion dans ces trois tonalités.</p><div class="keys-row">${keysRow(wkeys[2], [...wkeys].reverse())}</div><div class="pl-host a"></div>`;
+    appKey = wkeys[2];
+  }
   main.innerHTML = `
     <header class="page-h"><p class="eyebrow">Séance ${def.n} · ${total} min</p><h1>${esc(def.title)}</h1><p class="sub">${esc(def.desc)}</p></header>
     <div class="timer" role="timer"><span class="t-lbl">Prêt ? Lance le minuteur du premier bloc.</span><span class="t-time">${String(durs[0]).padStart(2, '0')}:00</span>
       <button type="button" class="btn primary t-go">${icon('timer')}<span>Démarrer</span></button><button type="button" class="btn ghost t-nx">Bloc suivant</button></div>
     <ol class="blocks">
-      <li class="blk" data-b="0"><header><span class="b-n">1</span><h2>${B[0]}</h2><span class="b-d">${durs[0]} min</span></header>
-        ${warm ? `<p>Joue <a href="#/fiche/${warm.id}">${esc(warm.title)}</a> dans ces trois tonalités, mains ensemble, au tempo du chant. Enchaîne sans t’arrêter entre les accords.</p>
-        <div class="keys-row">${keysRow(wkeys[0], wkeys)}</div><div class="pl-host w"></div>` : '<p>Joue une progression de ton choix dans trois tonalités.</p>'}
+      <li class="blk" data-b="0">${head(0)}
+        ${warm ? `<p>Joue <a href="#/fiche/${warm.id}">${esc(warm.title)}</a> dans ces trois tonalités tirées au hasard, mains ensemble. Dis les chiffres en jouant : <b class="nash-seq">${esc(nashSeq(warm))}</b>.</p>
+        <div class="keys-row">${keysRow(wkeys[0], wkeys)}</div><div class="pl-host w"></div>` : '<p>Joue une progression de ton choix dans trois tonalités, en disant les chiffres.</p>'}
+        ${rvId ? `<div class="rv-in"><span class="lbl">Puis, à rejouer</span>${rvRow(rvId)}</div>` : ''}
       </li>
-      <li class="blk" data-b="1"><header><span class="b-n">2</span><h2>${B[1]}</h2><span class="b-d">${durs[1]} min</span></header>
+      <li class="blk" data-b="1">${head(1)}
         ${it ? `<h3 class="b-it"><a href="#/fiche/${it.id}">${esc(it.title)}</a></h3><div class="badges">${niv(it.niveau)}${doseHtml(it.dose)}${momentsHtml(it.moments)}</div>
-        <p>${T(it.lede)}</p><p class="hint">Écoute en mode Lent, puis pas à pas (flèches). Joue chaque étape, puis l’exemple entier. Lis « Où et comment le placer » dans la fiche.</p>
+        <p>${T(it.lede)}</p><p class="hint">Lentement d’abord : mode Lent (ou 60 %), main par main si besoin. Quand c’est propre deux fois de suite, monte la vitesse par paliers : 70, 80, 90 puis 100 %.</p>
         <div class="pl-host n"></div>` : '<p>Tout est acquis dans cette rubrique. Bravo ! Choisis une fiche à revoir dans la bibliothèque.</p>'}
       </li>
-      <li class="blk" data-b="2"><header><span class="b-n">3</span><h2>${B[2]}</h2><span class="b-d">${durs[2]} min</span></header>
-        ${it ? `<p>La même idée dans ${xkeys.length} tonalités, en suivant le cycle des quartes. Écoute, joue, puis passe à la suivante.</p>
-        <div class="keys-row">${keysRow(xkeys[0], xkeys)}<button type="button" class="btn ghost k-next">Tonalité suivante ${icon('next')}</button></div><div class="pl-host x"></div>
-        <label class="acq-line"><input type="checkbox" class="acq-cb" ${state.acquired[it.id] ? 'checked' : ''}> Je maîtrise cette notion dans plusieurs tonalités (acquise)</label>` : ''}
+      <li class="blk" data-b="2">${head(2)}
+        <p>Repère le passage qui coince. Dans le lecteur de la notion, touche son étape (ou les flèches) pour l’écouter seule, active « Boucle », baisse la vitesse à 50 ou 60 %, puis remonte de 10 % chaque fois que c’est propre. Cinq fois de suite sans faute avant de passer à la suite.</p>
+        ${it ? `<button type="button" class="btn ghost to-pl">${icon('prev')}<span>Revenir au lecteur</span></button>` : ''}
       </li>
-      <li class="blk" data-b="3"><header><span class="b-n">4</span><h2>${B[3]}</h2><span class="b-d">${durs[3]} min</span></header>
-        <div class="qz-host"><p>Cinq questions sur le thème de la séance.</p><button type="button" class="btn primary qz-start">Lancer le quiz</button></div>
+      <li class="blk" data-b="3">${head(3)}${appHtml}</li>
+      <li class="blk" data-b="4">${head(4)}
+        <p>Rejoue la notion sans regarder l’écran, au tempo du chant. Demande-toi : est-ce propre ? en place ? assez doux sous la voix ? Dans quelle tonalité ça coince encore ?</p>
+        ${it ? `<label class="acq-line"><input type="checkbox" class="acq-cb" ${state.acquired[it.id] ? 'checked' : ''}> Propre dans au moins trois tonalités : notion acquise (elle reviendra plus tard, dans une nouvelle tonalité)</label>` : ''}
+      </li>
+      <li class="blk" data-b="5">${head(5)}
+        <div class="qz-host"><p>Trois questions sur le thème de la séance.</p><button type="button" class="btn primary qz-start">Lancer le quiz</button></div>
       </li>
     </ol>
     <div class="ses-end"><button type="button" class="btn primary end">${plan.done[def.n] ? 'Séance déjà faite aujourd’hui · la valider encore' : 'Terminer la séance'}</button></div>`;
@@ -253,23 +315,19 @@ export function viewSeance(main, n) {
     players.push(p);
     bindKeys(main.querySelector('[data-b="0"] .keys'), (k) => p.setKey(k));
   }
+  bindReviews(main);
   if (it) {
-    players.push(new Player(main.querySelector('.pl-host.n'), it, 'C'));
-    const px = new Player(main.querySelector('.pl-host.x'), it, xkeys[0]);
-    players.push(px);
-    const kx = main.querySelector('[data-b="2"] .keys');
-    bindKeys(kx, (k) => px.setKey(k));
-    main.querySelector('.k-next').addEventListener('click', () => {
-      const bs = [...kx.querySelectorAll('button')];
-      const i = bs.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
-      bs[i].classList.add('done');
-      bs[(i + 1) % bs.length].click();
-    });
+    players.push(new Player(main.querySelector('.pl-host.n'), it, state.keyOf[it.id] || 'C'));
+    const pa = new Player(main.querySelector('.pl-host.a'), it, appKey);
+    players.push(pa);
+    const ka = main.querySelector('[data-b="3"] .keys');
+    if (ka) bindKeys(ka, (k) => pa.setKey(k));
+    main.querySelector('.to-pl').addEventListener('click', () => main.querySelector('.pl-host.n').scrollIntoView({ behavior: 'smooth', block: 'center' }));
     main.querySelector('.acq-cb').addEventListener('change', (e) => { setAcquired(it.id, e.target.checked); toast(e.target.checked ? 'Notion acquise' : 'Notion remise à travailler'); });
   }
   main.querySelector('.qz-start').addEventListener('click', () => {
     const host = main.querySelector('.qz-host');
-    const go = () => runQuiz(host, buildSet(def.quiz, 5), { compact: true, onAgain: go });
+    const go = () => runQuiz(host, buildSet(def.quiz, 3), { compact: true, onAgain: go });
     go();
   });
   // Minuteur
@@ -295,7 +353,7 @@ export function viewSeance(main, n) {
       paint();
       if (left <= 0) {
         stopTick();
-        toast(cur < 3 ? `Temps écoulé : passe au bloc ${cur + 2}.` : 'Séance terminée. Bravo !');
+        toast(cur < last ? `Temps écoulé : passe au bloc ${cur + 2}.` : 'Séance terminée. Bravo !');
         if (audio.ctx) { const t = audio.now + 0.05; audio.click(t, true); audio.click(t + 0.18, true); }
         lEl.textContent = `Bloc ${cur + 1} terminé`;
         goBtn.querySelector('span').textContent = 'Démarrer';
@@ -304,7 +362,7 @@ export function viewSeance(main, n) {
   };
   const goTo = (b) => {
     stopTick();
-    cur = Math.min(3, b);
+    cur = Math.min(last, b);
     left = durs[cur] * 60;
     paint();
     mark();
@@ -314,10 +372,10 @@ export function viewSeance(main, n) {
   };
   goBtn.addEventListener('click', () => {
     if (tick) { stopTick(); left = (endAt - Date.now()) / 1000; setRunning(false); return; }
-    if (left <= 0) { if (cur < 3) goTo(cur + 1); else return; }
+    if (left <= 0) { if (cur < last) goTo(cur + 1); else return; }
     start();
   });
-  main.querySelector('.t-nx').addEventListener('click', () => { if (cur < 3) { goTo(cur + 1); start(); } });
+  main.querySelector('.t-nx').addEventListener('click', () => { if (cur < last) { goTo(cur + 1); start(); } });
   main.querySelector('.end').addEventListener('click', () => { markDone(def.n); stopTick(); toast('Séance enregistrée. À la prochaine !'); location.hash = '#/'; });
   return () => { stopTick(); players.forEach((p) => p.destroy()); };
 }
@@ -422,7 +480,7 @@ export function viewReglages(main) {
         <p class="sub">Le niveau choisit les notions du jour en premier. Un changement compte à partir de demain (le plan du jour est déjà fixé).</p>
       </section>
       <section class="card"><h2>Mes données</h2>
-        <p class="sub">Progression, favoris, notes et quiz restent sur cet appareil. Exporte une sauvegarde pour la garder ou la passer sur un autre appareil.</p>
+        <p class="sub">Progression, favoris, notes, quiz, chants et setlist restent sur cet appareil. Exporte une sauvegarde pour la garder ou la passer sur un autre appareil.</p>
         <p class="sub st-info">${state.lastExport ? `Dernière sauvegarde : ${fmtDate(state.lastExport)}.` : 'Aucune sauvegarde exportée pour l’instant.'} <span class="st-persist"></span></p>
         <div class="btns"><button type="button" class="btn primary exp">${icon('down')}<span>Exporter</span></button>
           <label class="btn ghost imp">${icon('up')}<span>Importer</span><input type="file" accept="application/json,.json" hidden></label>

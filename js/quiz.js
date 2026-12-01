@@ -8,6 +8,7 @@ import { stopAllPlayers } from './player.js';
 import { ITEMS, byId, rubOf } from './data.js';
 import { state, save, today } from './store.js';
 import { shuffle, pick, icon, fixTypo } from './ui.js';
+import { simpleNash } from './song.js';
 
 const KEY_IDS = KEYS.map((k) => k.id);
 const DEG = ['Cmaj7', 'Dm7', 'Em7', 'Fmaj7', 'G7', 'Am7', 'Bm7(b5)'];
@@ -25,6 +26,7 @@ export const THEMES = [
   { id: 'relatif', title: 'Relatifs', desc: 'Le mineur qui partage les notes du majeur.' },
   { id: 'clavier', title: 'Lire un voicing', desc: 'Un accord sur le clavier : quel est son nom ?' },
   { id: 'oreille', title: 'À l’oreille', desc: 'Écoute un exemple et reconnais l’idée.' },
+  { id: 'progs', title: 'Progressions à l’oreille', desc: 'L’app joue une grille : reconnais-la en chiffres (1 – 4 – 5…).' },
   { id: 'contenu', title: 'Questions des fiches', desc: 'Où, quand et pourquoi utiliser chaque idée.' },
 ];
 
@@ -144,6 +146,23 @@ const GEN = {
       link: it.id,
     };
   },
+  progs(itemId, K = pick(KEY_IDS)) {
+    const pool = PROGS.map((id) => byId.get(id)).filter(Boolean);
+    const it = PROGS.includes(itemId) && byId.get(itemId) ? byId.get(itemId) : pick(pool);
+    const good = progSeq(it);
+    const bad = shuffle(pool.filter((x) => x !== it).map(progSeq).filter((x) => x !== good)).slice(0, 3);
+    const [a, b] = firstSection(it);
+    const k = KEY[K];
+    const chords = it.steps.slice(a, b + 1).filter((s) => s.k === 'c').map((s) => trChord(s.l, k));
+    return {
+      id: `progs-${it.id}`, theme: 'progs', key: K,
+      prompt: 'Écoute la grille : quels chiffres entends-tu ?',
+      play: { item: it.id, key: K, a, b },
+      options: opts(good, bad, (x) => `<b>${esc(x)}</b>`),
+      explain: `En ${esc(K)} : ${chords.map((c) => ch(c)).join(' – ')} (${esc(good)}). Écoute d’abord la basse : elle donne le chiffre de chaque accord.`,
+      link: it.id,
+    };
+  },
   contenu(itemId, j, rub) {
     const pool = ITEMS.filter((i) => i.qz && i.qz.length && (!rub || i.r === rub));
     if (!pool.length) return null;
@@ -160,6 +179,15 @@ const GEN = {
     };
   },
 };
+// Oreille : les grilles de base, jouées dans une tonalité au hasard (première partie de la fiche seulement).
+const PROGS = ['pg-1-4-5', 'pg-1-6-4-5', 'pg-1-5-6-4', 'pg-2-5-1', 'pg-6-4-1-5', 'pg-1-4-13-5', 'pg-1-6-2-5', 'pg-3-6-2-5-1', 'pg-2-5-1-4', 'pg-4-5-3-6'];
+function firstSection(it) {
+  const a = it.steps.findIndex((s) => s.k !== 's');
+  let b = a;
+  while (b + 1 < it.steps.length && it.steps[b + 1].k !== 's') b++;
+  return [a, b];
+}
+const progSeq = (it) => { const [a, b] = firstSection(it); return it.steps.slice(a, b + 1).filter((s) => s.k === 'c').map((s) => simpleNash(s.l)).join(' – '); };
 const nameN = (n) => 'CDEFGAB'[n.l] + (n.a > 0 ? '#'.repeat(n.a) : 'b'.repeat(-n.a)) + n.o;
 
 let CP = null;
@@ -187,6 +215,7 @@ export function fromId(id) {
       return GEN[t](rest.slice(0, k), rest.slice(k + 1));
     }
     if (t === 'oreille') return GEN.oreille(rest);
+    if (t === 'progs') return GEN.progs(rest);
     if (GEN[t]) return GEN[t](...rest.split('-'));
   } catch (e) { /* question obsolète */ }
   return null;
@@ -248,13 +277,13 @@ export function buildSet(spec, n = 10) {
   return out.slice(0, n);
 }
 
-async function playItem(itemId, K) {
+async function playItem(itemId, K, a, b) {
   const it = byId.get(itemId);
   stopAllPlayers();
   await audio.ensure();
   audio.stopAll();
   const steps = prepareSteps(it.steps, K);
-  const c = compile(steps, { bpm: it.bpm || 68, mode: 'chant', pct: 1, dyn: it.dyn || 0.5, swing: !!it.swing });
+  const c = compile(steps, { bpm: it.bpm || 68, mode: 'chant', pct: a != null ? 1.15 : 1, dyn: it.dyn || 0.5, swing: !!it.swing, a, b });
   const minT = Math.min(0, ...c.notes.map((x) => x.t0));
   const start = audio.now + 0.15 - minT;
   c.notes.forEach((x) => audio.note(x.m, start + x.t0, start + x.t1, x.v));
@@ -297,7 +326,7 @@ export function runQuiz(host, qs, { onAgain, onExit, onEnd, compact } = {}) {
     }
     if (q.play) {
       const b = host.querySelector('.qz-play');
-      b.addEventListener('click', () => { b.disabled = true; playItem(q.play.item, q.play.key).catch(() => {}).finally(() => { b.disabled = false; }); });
+      b.addEventListener('click', () => { b.disabled = true; playItem(q.play.item, q.play.key, q.play.a, q.play.b).catch(() => {}).finally(() => { b.disabled = false; }); });
     }
     host.querySelectorAll('.opt').forEach((b) => b.addEventListener('click', () => answer(q, +b.dataset.j)));
     fixTypo(host);

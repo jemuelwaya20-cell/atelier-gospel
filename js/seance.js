@@ -1,16 +1,19 @@
-// Plan de travail : jusqu’à trois séances par jour, chacune en quatre blocs
-// (échauffement, notion du jour, exercice dans plusieurs tonalités, quiz flash).
-import { CYCLE4 } from './theory.js';
+// Plan de travail : jusqu’à trois séances par jour, chacune en six blocs (échauffement, notion du jour,
+// zone difficile, application au chant du dimanche, auto-évaluation, quiz flash), + répétition espacée des fiches.
+import { KEYS } from './theory.js';
 import { ITEMS, byId } from './data.js';
-import { state, save, today } from './store.js';
+import { state, save, today, addDays, addReview } from './store.js';
 
 export const SEANCES = [
-  { n: 1, id: 'harmonie', title: 'Harmonie', desc: 'Voicings, accords de passage, réharmonisation.', rubs: ['lecons', 'passage'], quiz: ['degres', 'domsec', 'triton', 'tritnotes', 'modal', 'relatif', 'clavier', 'contenu:passage'] },
+  { n: 1, id: 'harmonie', title: 'Harmonie', desc: 'Voicings, accords de passage, progressions.', rubs: ['lecons', 'passage', 'progressions'], quiz: ['degres', 'domsec', 'triton', 'tritnotes', 'modal', 'relatif', 'clavier', 'progs', 'contenu:passage'] },
   { n: 2, id: 'mouvements', title: 'Mouvements, riffs et runs', desc: 'Grâces, voix intérieures, riffs et runs.', rubs: ['mouvements', 'riffs'], quiz: ['oreille:mouvements', 'oreille:riffs', 'contenu:mouvements', 'contenu:riffs'] },
-  { n: 3, id: 'culte', title: 'Au culte et rythme', desc: 'Intros, fins, prière, enchaînements, patterns et dynamique.', rubs: ['culte', 'rythme'], quiz: ['oreille:rythme', 'contenu:culte', 'contenu:rythme'] },
+  { n: 3, id: 'culte', title: 'Au culte et rythme', desc: 'Intros, fins, prière, enchaînements, patterns et dynamique.', rubs: ['culte', 'rythme'], quiz: ['progs', 'oreille:rythme', 'contenu:culte', 'contenu:rythme'] },
 ];
+export const BLOCKS = ['Échauffement', 'Notion du jour', 'Zone difficile', 'Application au chant du dimanche', 'Auto-évaluation', 'Quiz flash'];
+// Fiches gardées dans la bibliothèque, mais jamais proposées dans le plan du jour.
+export const HORS_PLAN = ['rp-irreguliers', 'rp-cascade', 'rp-alterne', 'rp-final', 'pm-tons', 'pm-tierces-min', 'mod-tierce', 'dom-chaine', 'bh-gamme', 'pg-vamp'];
 
-const dayNum = () => Math.floor(Date.now() / 86400000 - new Date().getTimezoneOffset() / 1440);
+export const dayNum = () => Math.floor(Date.now() / 86400000 - new Date().getTimezoneOffset() / 1440);
 
 export function activeSessions() {
   const n = Math.max(1, Math.min(3, state.settings.nbSeances || 3));
@@ -21,18 +24,27 @@ export function activeSessions() {
 
 export function blockDurations() {
   const f = (state.settings.dur || 30) / 30;
-  return [5, 10, 10, 5].map((x) => Math.max(1, Math.round(x * f)));
+  return [5, 8, 5, 8, 3, 1].map((x) => Math.max(1, Math.round(x * f)));
 }
 
+const inPlan = (it) => !HORS_PLAN.includes(it.id);
 // Prochaine notion non acquise, en commençant par le niveau choisi.
 export function pickNext(rubs, exclude = []) {
   const lvl = state.settings.niveau || 2;
   const rank = (i) => (i.niveau === lvl ? 0 : i.niveau === lvl + 1 ? 1 : i.niveau < lvl ? 2 : 3);
-  const c = ITEMS.map((it, idx) => ({ it, idx })).filter(({ it }) => rubs.includes(it.r) && !state.acquired[it.id] && !exclude.includes(it.id));
+  const c = ITEMS.map((it, idx) => ({ it, idx })).filter(({ it }) => rubs.includes(it.r) && inPlan(it) && !state.acquired[it.id] && !exclude.includes(it.id));
   c.sort((a, b) => rank(a.it) - rank(b.it) || a.idx - b.idx);
-  if (c.length) return c[0].it.id;
-  const all = ITEMS.filter((it) => rubs.includes(it.r));
+  return c.length ? c[0].it.id : null;
+}
+function rotating(rubs) {
+  const all = ITEMS.filter((it) => rubs.includes(it.r) && inPlan(it));
   return all.length ? all[dayNum() % all.length].id : null;
+}
+const WARM = () => ITEMS.filter((i) => i.r === 'progressions' && inPlan(i) && i.sec !== 'cantiques');
+function randomKeys(n) {
+  const ids = KEYS.map((k) => k.id);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  return ids.slice(0, n);
 }
 
 export function dayPlan() {
@@ -41,14 +53,13 @@ export function dayPlan() {
   if (!p || !p.picks) {
     const dn = dayNum();
     p = { picks: {}, warm: {}, keys: {}, done: {} };
-    const progs = ITEMS.filter((i) => i.r === 'progressions');
+    const progs = WARM();
     SEANCES.forEach((s, j) => {
-      const rubs = s.n === 1 ? (dn % 2 === 0 && ITEMS.some((i) => i.r === 'lecons' && !state.acquired[i.id]) ? ['lecons'] : ['passage'])
-        : [s.rubs[dn % 2]];
-      p.picks[s.n] = pickNext(rubs) || pickNext(s.rubs);
+      // Les rubriques de la séance tournent d’un jour à l’autre ; on saute celles qui sont entièrement acquises.
+      const order = s.rubs.map((_, x) => s.rubs[(dn + x) % s.rubs.length]);
+      p.picks[s.n] = order.map((r) => pickNext([r])).find(Boolean) || rotating(s.rubs);
       if (progs.length) p.warm[s.n] = progs[(dn * 3 + j) % progs.length].id;
-      const k0 = (dn * 5 + j * 4) % 12;
-      p.keys[s.n] = [0, 1, 2].map((x) => CYCLE4[(k0 + x) % 12]);
+      p.keys[s.n] = randomKeys(3);
     });
     state.sessions[d] = p;
     // On garde au plus 120 jours d’historique.
@@ -59,16 +70,10 @@ export function dayPlan() {
   return p;
 }
 
-// Tonalités de l’exercice : le cycle des quartes, à partir d’un point qui tourne chaque jour.
-export function exerciseKeys() {
-  const n = Math.max(3, Math.round(6 * (state.settings.dur || 30) / 30));
-  const k0 = dayNum() % 12;
-  return Array.from({ length: Math.min(12, n) }, (_, j) => CYCLE4[(k0 + j) % 12]);
-}
-
 export function markDone(n) {
   const p = dayPlan();
   p.done[n] = true;
+  addReview(p.picks[n]);
   save();
 }
 export function streak() {
@@ -84,3 +89,44 @@ export function streak() {
   return c;
 }
 export const pickedItem = (n) => byId.get(dayPlan().picks[n]);
+
+// ------------------------------------------------------------------ Répétition espacée des fiches
+const RV_DAYS = [1, 3, 7, 15];
+export function dueReviews() {
+  const d = today();
+  return Object.keys(state.review).filter((id) => byId.has(id) && state.review[id].due <= d)
+    .sort((a, b) => state.review[a].due.localeCompare(state.review[b].due));
+}
+// Une tonalité pas encore jouée pour cette fiche, stable pendant la journée.
+export function reviewKey(id) {
+  const r = state.review[id] || { keys: [] };
+  const used = new Set(['C', ...(r.keys || [])]);
+  let pool = KEYS.map((k) => k.id).filter((k) => !used.has(k));
+  if (!pool.length) pool = KEYS.map((k) => k.id).filter((k) => k !== 'C');
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  return pool[(h + dayNum()) % pool.length];
+}
+export function reviewDone(id, ok) {
+  const r = state.review[id];
+  if (!r) return;
+  const k = reviewKey(id);
+  if (ok) { r.b = Math.min(RV_DAYS.length - 1, (r.b || 0) + 1); if (!r.keys.includes(k)) r.keys.push(k); } else r.b = 0;
+  r.due = addDays(RV_DAYS[r.b]);
+  r.last = today();
+  save();
+}
+
+// ------------------------------------------------------------------ Application au chant du dimanche
+// Un chant de la setlist (sinon de « Mes chants »), différent pour chaque séance du jour.
+export function applicationSong(n) {
+  const items = (state.setlist.items || []).filter((x) => state.songs[x.id]);
+  if (items.length) {
+    const x = items[(dayNum() + n - 1) % items.length];
+    return { song: state.songs[x.id], key: x.key || state.songs[x.id].key, fromSetlist: true };
+  }
+  const songs = Object.values(state.songs);
+  if (!songs.length) return null;
+  const s = songs[(dayNum() + n - 1) % songs.length];
+  return { song: s, key: s.key, fromSetlist: false };
+}

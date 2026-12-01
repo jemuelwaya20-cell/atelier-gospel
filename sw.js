@@ -1,13 +1,14 @@
 // Service worker d’Atelier Gospel (généré par tools/build.py).
 // Tout est mis en cache à l’installation : l’app marche ensuite sans connexion.
 // Une nouvelle version attend que l’utilisateur touche « Mettre à jour ».
-const CACHE = 'atelier-gospel-1.1.0-6acf73a798';
+const CACHE = 'atelier-gospel-1.2.0-8108a34383';
 const FILES = [
  "index.html",
  "manifest.webmanifest",
  "css/app.css",
  "js/app.js",
  "js/audio.js",
+ "js/chants.js",
  "js/data.js",
  "js/engine.js",
  "js/keyboard.js",
@@ -15,8 +16,10 @@ const FILES = [
  "js/quiz.js",
  "js/score.js",
  "js/seance.js",
+ "js/song.js",
  "js/store.js",
  "js/theory.js",
+ "js/tools.js",
  "js/ui.js",
  "js/views.js",
  "data/content.js",
