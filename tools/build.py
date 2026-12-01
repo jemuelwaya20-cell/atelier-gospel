@@ -18,7 +18,8 @@ VERSION = '1.0.0'
 if '--version' in sys.argv:
     VERSION = sys.argv[sys.argv.index('--version') + 1]
 
-MODULES = ['c_lecons', 'c_passage', 'c_passage2', 'c_mouvements', 'c_mouvements2', 'c_riffs', 'c_riffs2', 'c_progressions']
+MODULES = ['c_lecons', 'c_passage', 'c_passage2', 'c_mouvements', 'c_mouvements2', 'c_riffs', 'c_riffs2', 'c_progressions',
+           'c_lecons2', 'c_culte', 'c_rythme', 'c_passage3', 'c_progressions2']
 for m in MODULES:
     if os.path.exists(os.path.join(HERE, m + '.py')):
         __import__(m)

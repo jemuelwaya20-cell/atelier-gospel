@@ -1,5 +1,5 @@
 // Petits outils d’interface partagés.
-import { state } from './store.js';
+import { state, save, exportData, today } from './store.js';
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -29,8 +29,8 @@ export const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 
 
 export const NIVEAUX = ['Débutant', 'Intermédiaire', 'Avancé', 'Pro'];
 export const DOSES = ['', 'Discret', 'Coloré', 'Moment fort'];
-export const MOMENTS = { chant: 'Pendant le chant', resp: 'Dans les respirations', instru: 'Intro, interlude, fin' };
-export const MOM_SHORT = { chant: 'Chant', resp: 'Respirations', instru: 'Instrumental' };
+export const MOMENTS = { chant: 'Pendant le chant', resp: 'Dans les respirations', instru: 'Intro, interlude, fin', priere: 'Pendant la prière' };
+export const MOM_SHORT = { chant: 'Chant', resp: 'Respirations', instru: 'Instrumental', priere: 'Prière' };
 
 export function doseHtml(d) {
   return `<span class="dose" data-d="${d}" title="Dosage : ${DOSES[d]}"><i></i><i></i><i></i><b>${DOSES[d]}</b></span>`;
@@ -91,3 +91,21 @@ export function applyTheme() {
 // Installation (Android : Chrome propose l’installation si l’app remplit les critères PWA).
 export const install = { prompt: null };
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+// Sauvegarde : fichier JSON téléchargé, date retenue pour le rappel mensuel.
+export function downloadBackup() {
+  const blob = new Blob([exportData()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `atelier-gospel-sauvegarde-${today()}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  state.lastExport = today();
+  save();
+  toast('Sauvegarde exportée');
+}
+export function daysSince(iso) {
+  if (!iso) return Infinity;
+  const [y, m, d] = iso.split('-').map(Number);
+  return Math.floor((Date.now() - new Date(y, m - 1, d).getTime()) / 86400000);
+}

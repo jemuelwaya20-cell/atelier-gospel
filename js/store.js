@@ -8,7 +8,8 @@ const DEFAULTS = {
   sessions: {},
   last: null,
   keyOf: {},
-  settings: { theme: 'auto', vol: 0.85, mvol: 0.55, mode: 'chant', pct: 100, metro: false, full: false, score: false, showOct: true, dur: 30, niveau: 2, nbSeances: 3 },
+  settings: { theme: 'auto', vol: 0.85, mvol: 0.55, mode: 'chant', pct: 100, metro: false, full: false, score: false, showOct: true, dur: 30, niveau: 2, nbSeances: 3, nash: true, lat: 0 },
+  lastExport: null,
 };
 function load() {
   try {

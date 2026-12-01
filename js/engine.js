@@ -34,6 +34,7 @@ export function compile(steps, o) {
       ring.forEach((n) => {
         if (n.kind === 'c' && n.h === 'L' && tieL && s._L.includes(n.m)) keep.push(n);
         else if (n.kind === 'c' && n.h === 'R' && holdR && s._R.includes(n.m)) keep.push(n);
+        else if (s.blur) keep.push(n);
         else end(n, t + 0.012);
       });
       ring = keep;
@@ -63,9 +64,16 @@ export function compile(steps, o) {
           if (s.roll && hi === 0) t0 = t + (nL + j) * s.roll * spb;
           ring.forEach((n) => { if (n.h === 'R' && n.m === m && n.t0 < t0) retire(n, t0); });
           const top = j === s._R.length - 1;
-          const n = { m, t0, t1: null, v: v * (top ? 0.98 : 0.8) * (hi > 0 ? 0.78 : 1) * rv(), h: 'R', kind: 'c', si };
+          const hw = s.hv ? (s.hv[hi] != null ? s.hv[hi] : 0.78) : (hi > 0 ? 0.78 : 1);
+          const n = { m, t0, t1: null, v: v * (top ? 0.98 : 0.8) * hw * rv(), h: 'R', kind: 'c', si };
           notes.push(n); ring.push(n);
         });
+      });
+      (s._lh || []).forEach(([m, off]) => {
+        const t0 = t + off * spb + (human ? gauss() * jit * 0.6 : 0);
+        ring.forEach((n) => { if (n.h === 'L' && n.m === m && n.t0 < t0) retire(n, t0); });
+        const n = { m, t0, t1: null, v: v * 0.74 * rv(), h: 'L', kind: 'c', si };
+        notes.push(n); ring.push(n);
       });
       prev = s;
     } else if (s.k === 'f') {

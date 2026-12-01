@@ -95,3 +95,5 @@ audio.setMetroVolume(state.settings.mvol);
 window.addEventListener('hashchange', route);
 route();
 registerSW();
+// Demande au navigateur de ne pas effacer les données de l’app (accordé plus facilement à une app installée).
+if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((p) => { if (!p) navigator.storage.persist(); }).catch(() => {});

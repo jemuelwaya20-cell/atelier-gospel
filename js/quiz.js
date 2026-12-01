@@ -174,7 +174,7 @@ function chordPool() {
   return CP;
 }
 function earPool(rub) {
-  return ITEMS.filter((i) => ['passage', 'mouvements', 'riffs'].includes(i.r) && (!rub || i.r === rub));
+  return ITEMS.filter((i) => ['passage', 'mouvements', 'riffs', 'rythme'].includes(i.r) && (!rub || i.r === rub));
 }
 
 // Reconstruit une question à partir de son identifiant (révisions).

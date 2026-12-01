@@ -112,6 +112,15 @@ function fit(n) {
   while (midiOf(n) > 108) n.o--;
   return n;
 }
+// Chiffres Nashville, calculés sur le symbole écrit en C : Dm7 → 2 m7, C/E → 1/3, Bb → b7.
+const degN = (l, a) => (a === '#' ? '#' : a === 'b' ? 'b' : '') + (LETTERS.indexOf(l) + 1);
+export function nashOf(label) {
+  const m = /^([A-G])(#|b)?(.*?)(?:\/([A-G])(#|b)?)?$/.exec(label || '');
+  if (!m) return '';
+  const body = m[3] || '';
+  return degN(m[1], m[2]) + (body ? ' ' + body : '') + (m[4] ? '/' + degN(m[4], m[5]) : '');
+}
+
 // Préparation d’un exemple pour une tonalité : notes orthographiées + midi.
 export function prepareSteps(steps, keyId) {
   const key = KEY[keyId] || KEY.C;
@@ -131,6 +140,7 @@ export function prepareSteps(steps, keyId) {
       if (s.pre) o.preO = grp(s.pre);
       if (s.preL) o.preLO = grp(s.preL);
       if (s.crush) o.crushO = s.crush.map((t) => fit(tr(parse(t), key)));
+      if (s.lh) o._lh = s.lh.map(([t, off]) => [midiOf(fit(tr(parse(t), key))), off]);
       o._pre = o.preO ? o.preO.map((g2) => g2.map(midiOf)) : null;
       o._preL = o.preLO ? o.preLO.map((g2) => g2.map(midiOf)) : null;
       o._crush = o.crushO ? o.crushO.map(midiOf) : null;

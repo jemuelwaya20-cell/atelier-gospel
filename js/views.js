@@ -3,7 +3,7 @@ import { RUBS, ITEMS, byId, rubOf, secOf, itemsOf, VERSION } from './data.js';
 import { state, save, toggleFav, setAcquired, exportData, importData, resetAll, today } from './store.js';
 import { Player, stopAllPlayers } from './player.js';
 import { KEYS, KEY, trText, esc } from './theory.js';
-import { icon, NIVEAUX, MOMENTS, MOM_SHORT, doseHtml, momentsHtml, toast, fmtDate, fixTypo, applyTheme, install, isStandalone } from './ui.js';
+import { icon, NIVEAUX, MOMENTS, MOM_SHORT, doseHtml, momentsHtml, toast, fmtDate, fixTypo, applyTheme, install, isStandalone, downloadBackup, daysSince } from './ui.js';
 import { THEMES, buildSet, runQuiz, dueCount, boxes } from './quiz.js';
 import { SEANCES, dayPlan, activeSessions, blockDurations, exerciseKeys, markDone, streak } from './seance.js';
 import { audio } from './audio.js';
@@ -59,10 +59,20 @@ export function viewHome(main) {
           <span class="prog"><i style="width:${n ? (a / n) * 100 : 0}%"></i></span><span class="count">${a} / ${n} acquises</span></a>`;
       }).join('')}</div>
     </section>
+    ${backupHint()}
     ${!isStandalone() ? `<section class="block install-hint"><p><b>Installer l’app sur la tablette</b> : dans Chrome, menu ⋮ puis « Ajouter à l’écran d’accueil » (ou « Installer l’application »). Elle marchera ensuite hors ligne.</p>${install.prompt ? '<button type="button" class="btn primary do-install">Installer maintenant</button>' : ''}</section>` : ''}`;
   const bi = main.querySelector('.do-install');
   if (bi) bi.addEventListener('click', doInstall);
+  const bk = main.querySelector('.do-backup');
+  if (bk) bk.addEventListener('click', () => { downloadBackup(); bk.closest('section').remove(); });
   return () => {};
+}
+// Rappel mensuel d’export, seulement s’il y a quelque chose à sauvegarder.
+function backupHint() {
+  const has = Object.keys(state.acquired).length + Object.keys(state.notes).length + Object.keys(state.fav).length + Object.keys(state.quiz).length;
+  const d = daysSince(state.lastExport);
+  if (!has || d < 30) return '';
+  return `<section class="block install-hint"><p><b>Sauvegarde</b> : ${d === Infinity ? 'tu n’as encore jamais exporté tes données' : `dernière sauvegarde il y a ${d} jours`}. Elles ne sont que sur cet appareil.</p><button type="button" class="btn primary do-backup">${icon('down')}<span>Exporter maintenant</span></button></section>`;
 }
 async function doInstall() {
   if (!install.prompt) return;
@@ -391,6 +401,7 @@ export function viewReglages(main) {
       <section class="card"><h2>Affichage</h2>
         <div class="set"><span>Thème</span>${seg('theme', s.theme, [['auto', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre']])}</div>
         <div class="set"><span>Noms de notes avec octave (C4)</span>${seg('showOct', s.showOct, [[true, 'Oui'], [false, 'Non']])}</div>
+        <div class="set"><span>Chiffres Nashville sous les accords (2 m7, 5 13…)</span>${seg('nash', s.nash, [[true, 'Affichés'], [false, 'Masqués']])}</div>
         <div class="set"><span>Clavier</span>${seg('full', s.full, [[false, 'Zoom sur la zone jouée'], [true, '88 touches']])}</div>
         <div class="set"><span>Partition simplifiée</span>${seg('score', s.score, [[true, 'Affichée'], [false, 'Masquée']])}</div>
       </section>
@@ -400,6 +411,9 @@ export function viewReglages(main) {
         <div class="set"><span>Vitesse par défaut</span>${seg('mode', s.mode, [['lent', 'Lent'], ['chant', 'Chant'], ['pro', 'Pro']])}</div>
         <div class="set"><span>Métronome</span>${seg('metro', s.metro, [[true, 'Activé'], [false, 'Coupé']])}</div>
         <button type="button" class="btn ghost test-sound">${icon('play')}<span>Tester le son</span></button>
+        <label class="set"><span>Réglage de latence : décalage de l’affichage (<b class="lat-v">${s.lat || 0}</b> ms)</span><input type="range" min="-100" max="300" step="10" value="${s.lat || 0}" data-lat></label>
+        <div class="lat-test"><button type="button" class="btn ghost lat-go">${icon('play')}<span>Tester</span></button><span class="lat-dot" aria-hidden="true"></span>
+          <span class="sub">Le point doit s’allumer en même temps que le clic. S’il s’allume avant, augmente le décalage (utile avec une enceinte Bluetooth).</span></div>
       </section>
       <section class="card"><h2>Plan de travail</h2>
         <div class="set"><span>Mon niveau</span>${seg('niveau', s.niveau, NIVEAUX.map((n, i) => [i + 1, n]))}</div>
@@ -409,6 +423,7 @@ export function viewReglages(main) {
       </section>
       <section class="card"><h2>Mes données</h2>
         <p class="sub">Progression, favoris, notes et quiz restent sur cet appareil. Exporte une sauvegarde pour la garder ou la passer sur un autre appareil.</p>
+        <p class="sub st-info">${state.lastExport ? `Dernière sauvegarde : ${fmtDate(state.lastExport)}.` : 'Aucune sauvegarde exportée pour l’instant.'} <span class="st-persist"></span></p>
         <div class="btns"><button type="button" class="btn primary exp">${icon('down')}<span>Exporter</span></button>
           <label class="btn ghost imp">${icon('up')}<span>Importer</span><input type="file" accept="application/json,.json" hidden></label>
           <button type="button" class="btn danger rst">Tout effacer</button></div>
@@ -446,14 +461,30 @@ export function viewReglages(main) {
       if (s.metro) [0, 1, 2, 3].forEach((j) => audio.click(t + j * 0.5, j === 0));
     } catch (e) { toast('Le son n’a pas pu se charger.'); }
   });
-  main.querySelector('.exp').addEventListener('click', () => {
-    const blob = new Blob([exportData()], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `atelier-gospel-sauvegarde-${today()}.json`;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('Sauvegarde exportée');
+  main.querySelector('.exp').addEventListener('click', () => downloadBackup());
+  if (navigator.storage && navigator.storage.persisted) {
+    navigator.storage.persisted().then((p) => {
+      const el = main.querySelector('.st-persist');
+      if (el) el.textContent = p ? 'Stockage protégé : le navigateur ne les effacera pas de lui-même.' : 'Stockage non protégé : installe l’app pour le protéger, et exporte régulièrement.';
+    }).catch(() => {});
+  }
+  const latIn = main.querySelector('[data-lat]');
+  latIn.addEventListener('input', () => { s.lat = +latIn.value; save(); main.querySelector('.lat-v').textContent = s.lat; });
+  main.querySelector('.lat-go').addEventListener('click', async () => {
+    stopAllPlayers();
+    try { await audio.ensure(); } catch (e) { toast('Le son n’a pas pu se charger.'); return; }
+    const dot = main.querySelector('.lat-dot');
+    const t0 = audio.now + 0.2;
+    const beats = [0, 0.6, 1.2, 1.8, 2.4, 3.0, 3.6, 4.2].map((x) => t0 + x);
+    beats.forEach((x, i) => audio.click(x, i % 4 === 0));
+    const lag = () => (s.lat || 0) / 1000 + ((audio.ctx && audio.ctx.outputLatency) || 0);
+    const step = () => {
+      const t = audio.now - lag();
+      const on = beats.some((x) => t >= x && t < x + 0.09);
+      dot.classList.toggle('on', on);
+      if (t < beats[beats.length - 1] + 0.2) requestAnimationFrame(step); else dot.classList.remove('on');
+    };
+    requestAnimationFrame(step);
   });
   main.querySelector('.imp input').addEventListener('change', async (e) => {
     const f = e.target.files[0];

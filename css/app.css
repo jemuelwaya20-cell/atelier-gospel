@@ -150,6 +150,7 @@ select { border-radius: 999px; padding-inline: 12px 8px; }
 .mom.chant { background: var(--rh-soft); color: var(--ink); }
 .mom.resp { background: var(--lh-soft); color: var(--ink); }
 .mom.instru { background: var(--pass-soft); color: var(--ink); }
+.mom.priere { background: var(--warn-soft); color: var(--ink); }
 .ch {
   font-family: var(--font-display); font-weight: 700; color: var(--hl-ink);
   background: linear-gradient(transparent 10%, var(--hl) 10%, var(--hl) 90%, transparent 90%);
@@ -393,3 +394,10 @@ select { border-radius: 999px; padding-inline: 12px 8px; }
   .card { padding: 12px; }
   .keys button { min-width: 38px; min-height: 36px; font-size: .9rem; }
 }
+
+.chip .nash { display: block; font: 700 .68rem/1.1 var(--font-body); color: var(--muted); letter-spacing: .02em; }
+.chip[aria-current] .nash { color: var(--hl-ink); }
+.lat-test { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lat-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--surface-2); border: 2px solid var(--line); flex-shrink: 0; }
+.lat-dot.on { background: var(--pass); border-color: var(--pass); }
+.lat-test .sub { flex: 1 1 220px; }

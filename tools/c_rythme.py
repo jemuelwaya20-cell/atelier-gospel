@@ -1,0 +1,208 @@
+# -*- coding: utf-8 -*-
+"""Rubrique « Rythme et accompagnement » (v1.1) : patterns par feel, dynamique et construction."""
+from dsl import C, F, S, item, rubrique, sec, seq
+
+rubrique('rythme', 'Rythme et accompagnement', 'Rythme',
+         'Les patterns des deux mains selon le feel du chant (12/8, 6/8, croches droites, mid-tempo), et l’art de doser la dynamique.')
+
+T12 = [k / 3 for k in range(12)]
+V12 = [1, 0.55, 0.6, 0.85, 0.55, 0.6, 0.92, 0.55, 0.6, 0.85, 0.55, 0.6]
+
+
+def bar(label, L, R, lh, d=4, **kw):
+    """Une mesure : l’accord (main droite rythmée) et les notes de main gauche qui s’ajoutent dans la mesure."""
+    return [C(label, L, R, d, lh=lh, **kw)]
+
+
+# ------------------------------------------------------------------ Patterns par feel
+sec('feels', 'Patterns par feel', 'Le même enchaînement, joué selon le balancement du chant. Écoute d’abord en mode Lent.')
+
+item('ry-128-base', 'Ballade 12/8 : le pattern de base', 'deb', 1, 'chant instru',
+     'Trois croches par temps à la main droite, la basse sur 1 et 3.',
+     'En 12/8, chaque temps se divise en trois. La main droite joue l’accord sur chaque croche, très doucement, avec un léger accent sur les temps ; la main gauche pose la basse sur le temps 1 et la quinte sur le temps 3. C’est le balancement des ballades gospel.',
+     [('chant', 'Sous le chant, dans les chants lents en 12/8 : la main droite très douce, presque murmurée.'),
+      ('instru', 'En intro : deux mesures du pattern installent le balancement avant la voix.'),
+      'Compte « 1-2-3, 2-2-3, 3-2-3, 4-2-3 » : quatre temps de trois croches.'],
+     ['Main droite : accord serré (1-2-4 ou 1-3-5), poignet souple qui « rebondit » ; accent léger sur le temps.',
+      'Main gauche : 5 sur la basse au temps 1, 2 ou 1 sur la quinte au temps 3.'],
+     'Le 12/8 est la mesure des ballades gospel : chaque temps porte un petit balancement en trois. En jouant chaque croche doucement et en marquant le temps, on obtient ce mouvement de berceuse qui porte la voix.',
+     [*bar('C', 'C2 C3', 'E4 G4 C5', [('G2', 2)], hits=T12, hv=V12),
+      *bar('Am7', 'A1 A2', 'E4 G4 C5', [('E2', 2)], hits=T12, hv=V12),
+      *bar('F', 'F1 F2', 'F4 A4 C5', [('C2', 2)], hits=T12, hv=V12),
+      *bar('G', 'G1 G2', 'D4 G4 B4', [('D2', 2)], hits=T12, hv=V12),
+      C('C', 'C2 C3', 'E4 G4 C5', 4, roll=0.04)],
+     bpm=56, qz=[('En 12/8, combien de croches dans chaque temps ?', 'Trois', 'Deux', 'Quatre', 'Six', 'Chaque temps (noire pointée) se divise en trois croches : c’est le balancement du 12/8.')])
+
+item('ry-128-avance', 'Ballade 12/8 : le pattern qui avance', 'int', 2, 'chant instru',
+     'Des accords qui poussent et une basse qui marche vers l’accord suivant.',
+     'Plus vivant que le pattern de base : la main droite joue sur le temps et pousse juste avant les temps 2 et 4 ; la main gauche marche (fondamentale, quinte, octave) et termine par une note d’approche un demi-ton sous la basse suivante.',
+     [('chant', 'Sous le chant, dans les refrains en 12/8, quand la musique doit avancer.'),
+      ('instru', 'En interlude : le pattern porte la musique sans chanteur.'),
+      'La note d’approche (dernière croche de la mesure) prépare le changement d’accord.'],
+     ['Main droite : accord serré, frappé court sur le temps, puis la « poussée » sur la dernière croche avant les temps 2 et 4.',
+      'Main gauche : 5-2-1 sur fondamentale, quinte, octave ; la note d’approche avec le 2.'],
+     'La poussée sur la dernière croche crée un élan vers le temps suivant ; la basse qui marche relie les accords. Le balancement du 12/8 reste, mais la musique avance.',
+     [*bar('C', 'C2', 'E4 G4 C5', [('G2', 1), ('C3', 2), ('G#1', 11 / 3)], hits=[0, 2 / 3, 1, 2, 8 / 3, 3], hv=[1, 0.6, 0.9, 1, 0.6, 0.9]),
+      *bar('Am7', 'A1', 'E4 G4 C5', [('E2', 1), ('A2', 2), ('E1', 11 / 3)], hits=[0, 2 / 3, 1, 2, 8 / 3, 3], hv=[1, 0.6, 0.9, 1, 0.6, 0.9]),
+      *bar('F', 'F1', 'F4 A4 C5', [('C2', 1), ('F2', 2), ('F#1', 11 / 3)], hits=[0, 2 / 3, 1, 2, 8 / 3, 3], hv=[1, 0.6, 0.9, 1, 0.6, 0.9]),
+      *bar('G', 'G1', 'D4 G4 B4', [('D2', 1), ('G2', 2), ('B1', 11 / 3)], hits=[0, 2 / 3, 1, 2, 8 / 3, 3], hv=[1, 0.6, 0.9, 1, 0.6, 0.9]),
+      C('C', 'C2 C3', 'E4 G4 C5', 4, roll=0.04)],
+     bpm=56)
+
+item('ry-68', '6/8 : le balancement', 'deb', 1, 'chant instru',
+     'Deux grands temps par mesure, un balancement de valse lente.',
+     'En 6/8, chaque mesure a deux grands temps de trois croches. La main droite joue sur les croches 1, 3, 4 et 6, la main gauche alterne la basse et la quinte. Le chant « metered », qui laisse beaucoup de place aux paroles.',
+     [('chant', 'Sous le chant, dans les cantiques et chants en 6/8.'),
+      ('instru', 'En intro : quatre mesures pour installer le balancement.'),
+      'Compte « 1-2-3, 4-5-6 » en appuyant légèrement sur 1 et 4.'],
+     ['Main droite : accord léger sur 1, 3, 4 et 6 (1-2-4).',
+      'Main gauche : basse sur 1, quinte sur 4 (5 puis 1 ou 2).'],
+     'Le 6/8 a deux appuis par mesure au lieu de quatre : la musique respire plus lentement. Les croches 3 et 6 relancent chaque appui, d’où ce balancement.',
+     [*bar('C', 'C2', 'E4 G4 C5', [('G2', 1), ('C2', 2), ('G2', 3)], hits=[0, 2 / 3, 1, 5 / 3, 2, 8 / 3, 3, 11 / 3], hv=[1, 0.6, 0.85, 0.6, 1, 0.6, 0.85, 0.6]),
+      *bar('F', 'F1', 'F4 A4 C5', [('C2', 1), ('F1', 2), ('C2', 3)], hits=[0, 2 / 3, 1, 5 / 3, 2, 8 / 3, 3, 11 / 3], hv=[1, 0.6, 0.85, 0.6, 1, 0.6, 0.85, 0.6]),
+      *bar('G', 'G1', 'D4 G4 B4', [('D2', 1), ('G1', 2), ('D2', 3)], hits=[0, 2 / 3, 1, 5 / 3, 2, 8 / 3, 3, 11 / 3], hv=[1, 0.6, 0.85, 0.6, 1, 0.6, 0.85, 0.6]),
+      C('C', 'C2 C3', 'E4 G4 C5', 4, roll=0.04)],
+     bpm=50)
+
+item('ry-droite-arp', 'Ballade en croches droites : arpèges', 'deb', 1, 'chant instru',
+     'La louange moderne : des arpèges réguliers, sans balancement.',
+     'Beaucoup de chants de louange contemporains sont en croches droites (pas de swing, pas de triolets). La main droite déroule l’accord en arpège régulier (1-5-8-9-10-9-8-5), la main gauche tient la basse.',
+     [('chant', 'Sous le chant, dans les chants de louange lents : très régulier, très doux.'),
+      ('instru', 'En intro : l’arpège seul installe le climat.'),
+      'Pas de swing : chaque croche dure exactement la même longueur.'],
+     ['Main droite : 1-2-3-4-5-4-3-2 sur les huit notes, poignet souple.',
+      'Main gauche : fondamentale et quinte tenues, pédale changée à chaque accord.'],
+     'L’arpège régulier donne un mouvement continu sans rythme marqué : il porte la voix comme une nappe. Les croches droites correspondent au style de la louange contemporaine, différent du balancement 12/8 du gospel traditionnel.',
+     [C('C(add9)', 'C2 G2', '', 0),
+      F('arpège', seq('C4 G4 C5 D5 E5 D5 C5 G4', 0, 0.5), 'R', 4, leg=True, legN=2, nonum=True),
+      C('Am7', 'A1 E2', '', 0),
+      F('arpège', seq('A3 E4 G4 B4 C5 B4 G4 E4', 0, 0.5), 'R', 4, leg=True, legN=2, nonum=True),
+      C('Fmaj7', 'F2 C3', '', 0),
+      F('arpège', seq('F3 C4 E4 G4 A4 G4 E4 C4', 0, 0.5), 'R', 4, leg=True, legN=2, nonum=True),
+      C('G', 'G1 D2', '', 0),
+      F('arpège', seq('G3 D4 G4 A4 B4 A4 G4 D4', 0, 0.5), 'R', 4, leg=True, legN=2, nonum=True),
+      C('C(add9)', 'C2 G2', 'E4 G4 C5 D5', 4)],
+     bpm=72)
+
+item('ry-droite-sync', 'Ballade en croches droites : accords syncopés', 'int', 2, 'chant instru',
+     'Des accords sur 1, « 2 et » et 4 : le rythme pop de la louange.',
+     'Autre pattern de louange en croches droites : la main droite frappe l’accord sur 1, sur le « et » du 2, puis sur 4. La main gauche joue la basse sur 1 et sur 3. Le rythme avance sans être chargé.',
+     [('chant', 'Sous le chant, dans les couplets et refrains de louange modérée.'),
+      ('instru', 'En interlude, pour garder le mouvement.'),
+      'Compte « 1 et 2 ET 3 et 4 et » : la main droite tombe sur 1, ET et 4.'],
+     ['Main droite : accord court et léger, le poignet qui rebondit.',
+      'Main gauche : basse sur 1 (5), rejouée sur 3.'],
+     'L’accord sur le « et » du 2 crée une syncope : l’oreille sent un léger décalage qui donne de l’élan. La basse sur 1 et 3 garde le temps stable sous la syncope.',
+     [*bar('C', 'C2', 'E4 G4 C5', [('C2', 2)], hits=[0, 1.5, 3], hv=[1, 0.85, 0.85]),
+      *bar('G/B', 'B1', 'D4 G4 B4', [('B1', 2)], hits=[0, 1.5, 3], hv=[1, 0.85, 0.85]),
+      *bar('Am7', 'A1', 'C4 E4 G4', [('A1', 2)], hits=[0, 1.5, 3], hv=[1, 0.85, 0.85]),
+      *bar('F', 'F1', 'C4 F4 A4', [('F1', 2)], hits=[0, 1.5, 3], hv=[1, 0.85, 0.85]),
+      C('C', 'C2 G2', 'E4 G4 C5', 4)],
+     bpm=72)
+
+item('ry-mid-base', 'Louange mid-tempo : le pattern de base', 'int', 1, 'chant instru',
+     'Des accords en croches avec des accents décalés.',
+     'Pour les louanges de tempo moyen : la main droite joue un rythme en croches qui laisse des trous (1, 2, « 2 et », « 3 et », 4), la main gauche pose la basse sur 1 et la quinte sur 3. C’est le pattern qu’on peut tenir tout un chant.',
+     [('chant', 'Sous le chant, dans les louanges joyeuses de tempo moyen.'),
+      ('instru', 'En intro et entre les sections.'),
+      'Avec un batteur, simplifie : la main droite sur 1 et « 2 et » suffit.'],
+     ['Main droite : accord léger, frappes courtes, poignet souple.',
+      'Main gauche : 5 sur la basse, 1 ou 2 sur la quinte.'],
+     'Les frappes décalées (« 2 et », « 3 et ») font sentir le groove sans batterie. Comme le pattern revient chaque mesure, il donne une base stable au chant.',
+     [*bar('C', 'C2', 'E4 G4 C5', [('G2', 2)], hits=[0, 1, 1.5, 2.5, 3], hv=[1, 0.8, 0.7, 0.8, 0.85]),
+      *bar('F', 'F1', 'F4 A4 C5', [('C2', 2)], hits=[0, 1, 1.5, 2.5, 3], hv=[1, 0.8, 0.7, 0.8, 0.85]),
+      *bar('Am7', 'A1', 'E4 G4 C5', [('E2', 2)], hits=[0, 1, 1.5, 2.5, 3], hv=[1, 0.8, 0.7, 0.8, 0.85]),
+      *bar('G', 'G1', 'D4 G4 B4', [('D2', 2)], hits=[0, 1, 1.5, 2.5, 3], hv=[1, 0.8, 0.7, 0.8, 0.85]),
+      C('C', 'C2 G2', 'E4 G4 C5', 4)],
+     bpm=100)
+
+item('ry-mid-mg', 'Louange mid-tempo : la main gauche qui pousse', 'int', 2, 'instru chant',
+     'La main droite tient, la main gauche fait le groove.',
+     'Ici c’est la main gauche qui donne le groove : basse sur 1, rejouée sur « 2 et », octave sur « 3 et », et une note d’approche sur « 4 et » qui pousse vers l’accord suivant. La main droite tient simplement l’accord.',
+     [('instru', 'En interlude, quand il n’y a ni bassiste ni batteur.'),
+      ('chant', 'Sous le chant, si personne ne joue la basse : la main gauche remplace le bassiste.'),
+      'Avec un bassiste, laisse-lui ce rôle : garde seulement la fondamentale sur 1.'],
+     ['Main gauche : 5-1 pour l’octave, 2 ou 3 sur la note d’approche.',
+      'Main droite : accord tenu, rejoué légèrement à chaque mesure.'],
+     'La basse décalée et la note d’approche créent la sensation d’un bassiste qui pousse le groove. La main droite tenue laisse toute la place au rythme de la main gauche.',
+     [*bar('C', 'C2', 'E4 G4 C5', [('C2', 1.5), ('C3', 2.5), ('G#1', 3.5)]),
+      *bar('Am7', 'A1', 'E4 G4 C5', [('A1', 1.5), ('A2', 2.5), ('E1', 3.5)]),
+      *bar('F', 'F1', 'F4 A4 C5', [('F1', 1.5), ('F2', 2.5), ('F#1', 3.5)]),
+      *bar('G', 'G1', 'D4 G4 B4', [('G1', 1.5), ('G2', 2.5), ('B1', 3.5)]),
+      C('C', 'C2 C3', 'E4 G4 C5', 4)],
+     bpm=100)
+
+# ------------------------------------------------------------------ Dynamique
+sec('dynamique', 'Dynamique et construction', 'Faire vivre un chant du début à la fin : nuances, registre, densité.')
+
+item('ry-sections', 'Couplet, refrain, pont', 'int', 2, 'chant instru',
+     'Chaque section a son niveau : doux, plein, différent, plus fort.',
+     'Un chant se construit : le couplet doux et simple, le refrain plus plein, le pont dans une autre couleur, le dernier refrain le plus fort. Le piano suit ce plan : nombre de notes, registre, rythme et volume changent à chaque section.',
+     [('chant', 'Pendant tout le chant : prévois ton niveau pour chaque section avant de commencer.'),
+      ('instru', 'Le dernier refrain peut avoir l’octave grave et un rythme plus marqué.'),
+      'Ne commence jamais au maximum : il faut garder de la place pour monter.'],
+     ['Couplet : deux ou trois notes par main. Refrain : accords complets. Dernier refrain : octave grave à gauche, accords pleins à droite.',
+      'Change la densité avant de changer le volume : c’est plus naturel.'],
+     'L’émotion vient du contraste : un refrain ne sonne fort que si le couplet était doux. En construisant le chant section par section, le piano accompagne la progression du culte.',
+     [S('couplet : simple et doux'),
+      C('C', 'C2', 'E4 G4', 4, v=0.3),
+      C('F', 'F2', 'F4 A4', 4, v=0.3),
+      S('refrain : plus plein'),
+      C('C(add9)', 'C2 G2 C3', 'E4 G4 C5 D5', 4, v=0.5, hits=[0, 2]),
+      C('F(add9)', 'F2 C3 F3', 'F4 A4 C5 G5', 4, v=0.5, hits=[0, 2]),
+      S('pont : une autre couleur'),
+      C('Am7', 'A1 E2', 'C4 E4 G4', 4, v=0.4),
+      C('G/B', 'B1 B2', 'D4 G4 B4', 4, v=0.42),
+      S('dernier refrain : le plus fort'),
+      C('C(add9)', 'C1 C2', 'E4 G4 C5 D5 E5', 4, v=0.64, hits=[0, 1.5, 2, 3]),
+      C('F(add9)', 'F1 F2', 'F4 A4 C5 G5 A5', 4, v=0.64, hits=[0, 1.5, 2, 3]),
+      C('C(add9)', 'C1 C2', 'G4 C5 D5 E5 G5', 6, v=0.66, roll=0.04)],
+     qz=[('Où jouer le plus fort dans un chant ?', 'Au dernier refrain', 'Au premier couplet', 'Pendant le pont, toujours', 'Dès l’intro',
+          'On garde de la place pour monter : le contraste rend le dernier refrain plus fort.')])
+
+item('ry-registre', 'Registre et densité', 'int', 1, 'chant',
+     'Moins de notes, mieux placées : plus d’effet.',
+     'Trop de notes au milieu du clavier remplissent tout l’espace et couvrent la voix. Avec moins de notes (la basse en bas, trois notes en haut), le même accord sonne plus clair et plus large.',
+     [('chant', 'Sous le chant : écarte les mains, vide le milieu du clavier.'),
+      'Ajoute des notes seulement quand la musique doit monter.',
+      'Le grave est puissant : une seule note suffit souvent à la main gauche.'],
+     ['Main gauche : quinte ou octave grave (5-1).',
+      'Main droite : trois notes maximum, dans le registre aigu.'],
+     'Le médium est le registre de la voix et des autres instruments : en le surchargeant, tout se mélange. En écartant les mains, chaque partie garde sa place.',
+     [S('trop chargé'),
+      C('Cmaj9', 'C2 G2 E3', 'G3 B3 D4 E4 G4', 4, v=0.5, t='Beaucoup de notes au milieu : ça remplit tout.'),
+      C('Fmaj9', 'F2 C3 A3', 'C4 E4 G4 A4', 4, v=0.5),
+      S('mieux : moins de notes, bien placées'),
+      C('Cmaj9', 'C2 G2', 'B4 D5 E5', 4, v=0.42, t='Basse en bas, trois notes en haut : plus clair.'),
+      C('Fmaj9', 'F2 C3', 'E5 G5 A5', 4, v=0.42)])
+
+item('ry-build', 'La montée progressive', 'int', 2, 'instru chant',
+     'La même boucle, quatre fois, de plus en plus pleine.',
+     'Pour faire monter l’intensité d’une boucle (fin de chant, louange libre), joue-la plusieurs fois en ajoutant à chaque tour quelque chose : des notes, puis du rythme, puis l’octave grave et le volume.',
+     [('instru', 'Dans une boucle de louange qui doit monter, ou avant un dernier refrain.'),
+      ('chant', 'Pendant que le leader répète la même phrase de plus en plus fort.'),
+      'Une seule chose de plus à chaque tour : c’est ce qui rend la montée lisible.'],
+     ['Tour 1 : deux notes à droite, basse seule. Tour 2 : accords complets. Tour 3 : du rythme. Tour 4 : octave grave et accords pleins.',
+      'Le poids du bras augmente avec la montée, jamais de dureté.'],
+     'L’oreille perçoit la montée par étapes : plus de notes, plus de rythme, plus de grave. Comme la grille ne change pas, chaque ajout s’entend clairement.',
+     [S('tour 1 : très simple'),
+      C('C', 'C2', 'E4 G4', 2, v=0.28),
+      C('Am', 'A1', 'C4 E4', 2, v=0.28),
+      C('F', 'F1', 'C4 A4', 2, v=0.28),
+      C('G', 'G1', 'B3 D4', 2, v=0.3),
+      S('tour 2 : accords complets'),
+      C('C', 'C2 G2', 'E4 G4 C5', 2, v=0.38),
+      C('Am', 'A1 E2', 'E4 A4 C5', 2, v=0.38),
+      C('F', 'F1 C2', 'F4 A4 C5', 2, v=0.4),
+      C('G', 'G1 D2', 'D4 G4 B4', 2, v=0.42),
+      S('tour 3 : du rythme'),
+      C('C', 'C2 G2', 'E4 G4 C5', 2, v=0.48, hits=[0, 1, 1.5]),
+      C('Am', 'A1 E2', 'E4 A4 C5', 2, v=0.48, hits=[0, 1, 1.5]),
+      C('F', 'F1 C2', 'F4 A4 C5', 2, v=0.5, hits=[0, 1, 1.5]),
+      C('G', 'G1 D2', 'D4 G4 B4', 2, v=0.52, hits=[0, 1, 1.5]),
+      S('tour 4 : tout'),
+      C('C(add9)', 'C1 C2', 'E4 G4 C5 D5', 2, v=0.6, hits=[0, 0.5, 1, 1.5]),
+      C('Am7', 'A1 A2', 'E4 G4 C5', 2, v=0.6, hits=[0, 0.5, 1, 1.5]),
+      C('Fmaj9', 'F1 F2', 'E4 G4 A4 C5', 2, v=0.62, hits=[0, 0.5, 1, 1.5]),
+      C('G13', 'G1 F2', 'B3 E4 A4', 2, v=0.64, hits=[0, 0.5, 1, 1.5]),
+      C('C(add9)', 'C1 C2', 'G4 C5 D5 E5 G5', 4, v=0.66, roll=0.04)])

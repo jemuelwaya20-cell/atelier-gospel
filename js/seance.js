@@ -6,8 +6,8 @@ import { state, save, today } from './store.js';
 
 export const SEANCES = [
   { n: 1, id: 'harmonie', title: 'Harmonie', desc: 'Voicings, accords de passage, réharmonisation.', rubs: ['lecons', 'passage'], quiz: ['degres', 'domsec', 'triton', 'tritnotes', 'modal', 'relatif', 'clavier', 'contenu:passage'] },
-  { n: 2, id: 'mouvements', title: 'Mouvements et ornements', desc: 'Grâces, notes de passage, voix intérieures.', rubs: ['mouvements'], quiz: ['oreille:mouvements', 'contenu:mouvements'] },
-  { n: 3, id: 'riffs', title: 'Riffs et runs', desc: 'Riffs, runs pendant le chant, runs de transition et runs pro.', rubs: ['riffs'], quiz: ['oreille:riffs', 'contenu:riffs'] },
+  { n: 2, id: 'mouvements', title: 'Mouvements, riffs et runs', desc: 'Grâces, voix intérieures, riffs et runs.', rubs: ['mouvements', 'riffs'], quiz: ['oreille:mouvements', 'oreille:riffs', 'contenu:mouvements', 'contenu:riffs'] },
+  { n: 3, id: 'culte', title: 'Au culte et rythme', desc: 'Intros, fins, prière, enchaînements, patterns et dynamique.', rubs: ['culte', 'rythme'], quiz: ['oreille:rythme', 'contenu:culte', 'contenu:rythme'] },
 ];
 
 const dayNum = () => Math.floor(Date.now() / 86400000 - new Date().getTimezoneOffset() / 1440);
@@ -43,7 +43,8 @@ export function dayPlan() {
     p = { picks: {}, warm: {}, keys: {}, done: {} };
     const progs = ITEMS.filter((i) => i.r === 'progressions');
     SEANCES.forEach((s, j) => {
-      const rubs = s.n === 1 ? (dn % 2 === 0 && ITEMS.some((i) => i.r === 'lecons' && !state.acquired[i.id]) ? ['lecons'] : ['passage']) : s.rubs;
+      const rubs = s.n === 1 ? (dn % 2 === 0 && ITEMS.some((i) => i.r === 'lecons' && !state.acquired[i.id]) ? ['lecons'] : ['passage'])
+        : [s.rubs[dn % 2]];
       p.picks[s.n] = pickNext(rubs) || pickNext(s.rubs);
       if (progs.length) p.warm[s.n] = progs[(dn * 3 + j) % progs.length].id;
       const k0 = (dn * 5 + j * 4) % 12;

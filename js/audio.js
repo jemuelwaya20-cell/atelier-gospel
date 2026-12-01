@@ -21,15 +21,19 @@ class PianoAudio {
   ensure() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      this.ctx = new AC({ latencyHint: 'interactive' });
+      this.ctx = new AC();
       this.build();
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
     if (!this.loading) {
-      this.loading = Promise.all(SAMPLES.map((s) => fetch('audio/salamander/' + s.f)
+      // Le registre utile (A1 à C6) d’abord : on peut jouer tout de suite ; le reste se charge ensuite.
+      const load = (s) => fetch('audio/salamander/' + s.f)
         .then((r) => { if (!r.ok) throw new Error('son manquant ' + s.f); return r.arrayBuffer(); })
         .then((a) => new Promise((res, rej) => this.ctx.decodeAudioData(a, res, rej)))
-        .then((b) => { this.buf.set(s.m, b); })));
+        .then((b) => { this.buf.set(s.m, b); });
+      const core = SAMPLES.filter((s) => s.m >= 33 && s.m <= 84);
+      const rest = SAMPLES.filter((s) => !core.includes(s));
+      this.loading = Promise.all(core.map(load)).then(() => { Promise.all(rest.map(load)).catch(() => {}); });
       this.loading.catch(() => { this.loading = null; });
     }
     return this.loading;

@@ -1,5 +1,5 @@
 // Lecteur d’exemple : étapes cliquables, clavier, ligne de notes, partition, modes de vitesse.
-import { prepareSteps, trText, esc, KEY } from './theory.js';
+import { prepareSteps, trText, esc, KEY, nashOf } from './theory.js';
 import { compile, stateAt, noteLine } from './engine.js';
 import { audio } from './audio.js';
 import { Keyboard } from './keyboard.js';
@@ -94,7 +94,7 @@ export class Player {
     this.kb.setRange(lo, hi);
     this.el.chips.innerHTML = this.steps.map((s, i) => (s.k === 's'
       ? `<span class="chip s">${trText(s.label, KEY[keyId] || KEY.C)}</span>`
-      : `<button type="button" class="chip ${s.k}" data-i="${i}">${esc(s.label)}</button>`)).join('');
+      : `<button type="button" class="chip ${s.k}" data-i="${i}">${esc(s.label)}${s.k === 'c' && this.set.nash && nashOf(s.l) ? `<small class="nash">${esc(nashOf(s.l))}</small>` : ''}</button>`)).join('');
     this.el.chips.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => this.audition(+b.dataset.i)));
     this.refreshTime();
     this.show(this.firstShown());
@@ -174,7 +174,7 @@ export class Player {
     const tick = () => {
       if (!this.run) return;
       const r = this.run;
-      const t = audio.now - r.start;
+      const t = audio.now - r.start - this.lag();
       let k = 0;
       while (k + 1 < r.c.stepT.length - 1 && t >= r.c.stepT[k + 1]) k++;
       const i = r.a + k;
@@ -205,6 +205,8 @@ export class Player {
     this.el.play.querySelector('.pl-lbl').textContent = 'Écouter';
     if (was && !silent) this.show(this.cur >= 0 ? this.cur : this.firstShown());
   }
+  // Le son sort avec un léger retard (enceinte, Bluetooth…) : l’affichage attend d’autant.
+  lag() { return (this.set.lat || 0) / 1000 + ((audio.ctx && audio.ctx.outputLatency) || 0); }
   message(m) { this.el.msg.textContent = m; this.el.msg.hidden = !m; }
   destroy() { this.stop(); }
 }

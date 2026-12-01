@@ -43,6 +43,11 @@ def C(l, L, R, d, t=None, **kw):
             s[key] = groups
     if 'crush' in kw:
         s['crush'] = toks(kw.pop('crush'))
+    if 'lh' in kw:
+        s['lh'] = [[tk, round(float(off), 4)] for tk, off in kw.pop('lh')]
+        for tk, off in s['lh']:
+            midi(tk)
+            assert 0 <= off < d, ('lh hors mesure', l)
     s.update(kw)
     return s
 
@@ -116,10 +121,18 @@ def sec(id, title, intro=''):
     _cur['s'] = id
 
 
+def use(rid, sid=None):
+    """Reprendre une rubrique (et éventuellement une section) déjà créée."""
+    _cur['r'] = rid
+    if sid:
+        _cur['s'] = sid
+
+
 NIV = {'deb': 1, 'int': 2, 'ava': 3, 'pro': 4}
 
 
 def item(id, title, niv, dose, mom, short, lede, place, doigte, pourquoi, steps, attention=None, qz=None, bpm=68, swing=False, dyn=0.5):
+    assert all(m in ('chant', 'resp', 'instru', 'priere') for m in mom.split()), id
     it = {
         'id': id, 'r': _cur['r'], 'sec': _cur['s'], 'title': title, 'niveau': NIV[niv], 'dose': dose,
         'moments': mom.split(), 'short': short, 'lede': lede,
@@ -220,7 +233,7 @@ def check_chord(s, nxt, where):
         if x not in extra:
             errs.append(where + '%s : il manque l’intervalle %d demi-tons' % (label, x))
     want = bass if bass is not None else root
-    if lowest % 12 != want:
+    if lowest % 12 != want and not s.get('rootless'):
         errs.append(where + '%s : la basse est %s' % (label, [n for n in s['L'] + s['R'] if midi(n) == lowest][0]))
     # grâces : chaque petite note doit viser une note de l’accord (±1 ou ±2 demi-tons)
     for key, pool in (('pre', s['R']), ('preL', s['L'])):

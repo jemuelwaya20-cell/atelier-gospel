@@ -10,7 +10,7 @@ Les données personnelles (notions acquises, favoris, notes, quiz) restent sur l
 
 ## Contenu
 
-- 5 rubriques, 135 fiches, toutes écrites en C et transposables dans les 12 tonalités.
+- 7 rubriques (Leçons, Accords de passage, Mouvements et ornements, Riffs et runs, Progressions, Au culte, Rythme et accompagnement), toutes les fiches écrites en C et transposables dans les 12 tonalités.
 - Chaque fiche : exemple audio (lent, tempo du chant, vitesse pro), clavier animé, partition simplifiée, dosage, où et comment la placer, doigté, pourquoi ça marche.
 - Aucune parole de chant n’est reproduite : uniquement des grilles et des exemples écrits pour l’app.
 
